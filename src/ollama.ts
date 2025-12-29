@@ -185,7 +185,7 @@ Current project state:
 - BPM: ${project.bpm}
 - Loop length: ${project.loopLengthBars} bars
 - Tracks: ${project.tracks.length}
-${project.tracks.map(t => `  - ${t.name} (${t.type})`).join('\n')}
+${project.tracks.map(t => `  - ${t.name} (${t.type}, program: ${t.midiProgram ?? 0})`).join('\n')}
 
 Available edit types:
 1. setBPM: { "type": "setBPM", "bpm": number }
@@ -197,7 +197,7 @@ Available edit types:
 7. updateTrack: { "type": "updateTrack", "trackId": string, "changes": {...} }
 8. setMetronome: { "type": "setMetronome", "enabled": boolean }
 
-Track structure:
+Track structure (uses GM MIDI instruments):
 {
   "id": "track-unique-id",
   "name": "Track Name",
@@ -206,8 +206,20 @@ Track structure:
   "muted": false,
   "solo": false,
   "volume": 0.7,
-  "instrument": "synth" | "bass" | "lead" (for instrument tracks)
+  "midiProgram": 0,
+  "instrument": "piano" | "guitar" | "violin" | "flute" | "synth" | etc.
 }
+
+MIDI Program numbers (General MIDI):
+- 0-7: Pianos (0=Acoustic Piano, 2=Electric Piano)
+- 24-31: Guitars (24=Nylon Guitar, 27=Clean Electric)
+- 32-39: Bass (32=Acoustic Bass, 33=Electric Bass)
+- 40-48: Strings (40=Violin, 42=Cello)
+- 52-55: Choir (52=Choir Aahs)
+- 56-63: Brass (56=Trumpet, 57=Trombone, 60=Horn)
+- 64-71: Reeds (64=Soprano Sax, 73=Flute)
+- 80-87: Synths (80=Synth Lead, 81=Sawtooth)
+- 128+: Drums (channel 10)
 
 Clip structure (notes):
 {
@@ -231,8 +243,8 @@ Clip structure (drums):
   ]
 }
 
-Drum instruments: kick, snare, hihat, tom
-MIDI notes: 60 = C4, 62 = D4, 64 = E4, etc.
+Drum instruments: kick (36), snare (38), hihat (42), tom (45), cymbal (49), ride (51)
+MIDI notes: 60 = C4, 62 = D4, 64 = E4, 65 = F4, 67 = G4, 69 = A4, 71 = B4, 72 = C5, etc.
 Beats: 4 beats per bar, loop is ${project.loopLengthBars * 4} beats total.
 
 Output format (JSON only):

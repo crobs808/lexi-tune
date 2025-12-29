@@ -31,6 +31,8 @@ export interface Track {
   solo: boolean;
   volume: number; // 0-1
   instrument?: string; // 'synth' | 'bass' | 'lead' | etc.
+  midiProgram?: number; // 0-127, GM instrument number (0=Piano, 25=Guitar, etc.)
+  midiChannel?: number; // 0-15, MIDI channel for this track
 }
 
 export interface Project {
