@@ -1,21 +1,27 @@
-import { create } from 'zustand';
-import type { Project, Edit, Message, OllamaStatus } from './types';
-import { Scheduler } from './scheduler';
+import { create } from "zustand";
+import type { Project, Edit, Message, OllamaStatus } from "./types";
+import { Scheduler } from "./scheduler";
+import { AudioEngine } from "./audioEngine";
 
 interface ProjectState {
   project: Project;
   messages: Message[];
   ollamaStatus: OllamaStatus;
   playheadBeat: number;
-  
+  isPlaying: boolean;
+  restartingOllama: boolean;
+
   // Actions
   applyEdit: (edit: Edit) => void;
   applyEdits: (edits: Edit[], humanNotes: string) => void;
   addMessage: (message: Message) => void;
   setOllamaStatus: (status: OllamaStatus) => void;
   setPlayheadBeat: (beat: number) => void;
+  setIsPlaying: (playing: boolean) => void;
   togglePlay: () => void;
+  setMetronomeEnabled: (enabled: boolean) => void;
   updateProject: (project: Project) => void;
+  restartOllamaServer: () => Promise<void>;
 }
 
 const defaultProject: Project = {
@@ -30,47 +36,78 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   messages: [],
   ollamaStatus: { connected: false },
   playheadBeat: 0,
+  isPlaying: false,
+  restartingOllama: false,
 
   applyEdit: (edit: Edit) => {
     const currentProject = get().project;
     let newProject = { ...currentProject };
 
     switch (edit.type) {
-      case 'setBPM':
+      case "setBPM":
         newProject.bpm = edit.bpm;
         break;
-      case 'setLoopLength':
+      case "setLoopLength":
         newProject.loopLengthBars = edit.bars;
         break;
-      case 'addTrack':
-        newProject.tracks = [...newProject.tracks, edit.track];
+      case "addTrack":
+        if (
+          edit.index !== undefined &&
+          edit.index >= 0 &&
+          edit.index <= newProject.tracks.length
+        ) {
+          const newTracks = [...newProject.tracks];
+          newTracks.splice(edit.index, 0, edit.track);
+          newProject.tracks = newTracks;
+        } else {
+          newProject.tracks = [...newProject.tracks, edit.track];
+        }
         break;
-      case 'removeTrack':
-        newProject.tracks = newProject.tracks.filter(t => t.id !== edit.trackId);
+      case "removeTrack":
+        newProject.tracks = newProject.tracks.filter(
+          (t) => t.id !== edit.trackId
+        );
         break;
-      case 'addClip':
-        newProject.tracks = newProject.tracks.map(t =>
+      case "addClip":
+        newProject.tracks = newProject.tracks.map((t) =>
+          t.id === edit.trackId ? { ...t, clips: [...t.clips, edit.clip] } : t
+        );
+        break;
+      case "removeClip":
+        newProject.tracks = newProject.tracks.map((t) =>
           t.id === edit.trackId
-            ? { ...t, clips: [...t.clips, edit.clip] }
+            ? { ...t, clips: t.clips.filter((c) => c.id !== edit.clipId) }
             : t
         );
         break;
-      case 'removeClip':
-        newProject.tracks = newProject.tracks.map(t =>
+      case "updateTrack":
+        newProject.tracks = newProject.tracks.map((t) =>
+          t.id === edit.trackId ? { ...t, ...edit.changes } : t
+        );
+        // If mute state changed, update audio engine immediately
+        if (edit.changes && "muted" in edit.changes) {
+          AudioEngine.getInstance().setTrackMuted(
+            edit.trackId,
+            edit.changes.muted as boolean
+          );
+        }
+        break;
+      case "updateClip":
+        newProject.tracks = newProject.tracks.map((t) =>
           t.id === edit.trackId
-            ? { ...t, clips: t.clips.filter(c => c.id !== edit.clipId) }
+            ? {
+                ...t,
+                clips: t.clips.map((c) =>
+                  c.id === edit.clipId ? { ...c, ...edit.changes } : c
+                ),
+              }
             : t
         );
         break;
-      case 'updateTrack':
-        newProject.tracks = newProject.tracks.map(t =>
-          t.id === edit.trackId
-            ? { ...t, ...edit.changes }
-            : t
-        );
-        break;
-      case 'setMetronome':
+      case "setMetronome":
         newProject.metronomeEnabled = edit.enabled;
+        // Update audio engine metronome state
+        AudioEngine.getInstance().setMetronomeEnabled(edit.enabled);
         break;
     }
 
@@ -80,15 +117,15 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   applyEdits: (edits: Edit[], humanNotes: string) => {
     const scheduler = Scheduler.getInstance();
-    
+
     // Queue the edits to be applied at the next bar boundary
     scheduler.applyEditsAtNextBar(() => {
-      edits.forEach(edit => get().applyEdit(edit));
-      
+      edits.forEach((edit) => get().applyEdit(edit));
+
       // Add assistant message with human notes
       get().addMessage({
         id: `msg-${Date.now()}`,
-        role: 'assistant',
+        role: "assistant",
         content: humanNotes,
         timestamp: Date.now(),
         humanNotes,
@@ -97,7 +134,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   addMessage: (message: Message) => {
-    set(state => ({ messages: [...state.messages, message] }));
+    set((state) => ({ messages: [...state.messages, message] }));
   },
 
   setOllamaStatus: (status: OllamaStatus) => {
@@ -108,13 +145,48 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set({ playheadBeat: beat });
   },
 
+  setIsPlaying: (playing: boolean) => {
+    set({ isPlaying: playing });
+  },
+
+  setMetronomeEnabled: (enabled: boolean) => {
+    const currentProject = get().project;
+    const newProject = { ...currentProject, metronomeEnabled: enabled };
+    set({ project: newProject });
+    AudioEngine.getInstance().setMetronomeEnabled(enabled);
+  },
+
   togglePlay: () => {
-    Scheduler.getInstance().toggle();
+    set((state) => {
+      const newIsPlaying = !state.isPlaying;
+      const scheduler = Scheduler.getInstance();
+      if (newIsPlaying) {
+        scheduler.start();
+      } else {
+        scheduler.stop();
+      }
+      return { isPlaying: newIsPlaying };
+    });
   },
 
   updateProject: (project: Project) => {
     set({ project });
     Scheduler.getInstance().updateProject(project);
+  },
+
+  restartOllamaServer: async () => {
+    set({ restartingOllama: true });
+    try {
+      const { restartOllama } = await import("./ollama");
+      const status = await restartOllama();
+      set({
+        ollamaStatus: status as OllamaStatus,
+        restartingOllama: false,
+      });
+    } catch (error) {
+      console.error("Error restarting Ollama:", error);
+      set({ restartingOllama: false });
+    }
   },
 }));
 

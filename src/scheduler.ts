@@ -1,6 +1,6 @@
-import * as Tone from 'tone';
-import { AudioEngine } from './audioEngine';
-import type { Project } from './types';
+import * as Tone from "tone";
+import { AudioEngine } from "./audioEngine";
+import type { Project } from "./types";
 
 export class Scheduler {
   private static instance: Scheduler;
@@ -9,6 +9,7 @@ export class Scheduler {
   private isPlaying = false;
   private scheduledEventId: number | null = null;
   private playheadCallback: ((beat: number) => void) | null = null;
+  private scheduledLoops: Set<number> = new Set(); // Track which loops we've scheduled
 
   private constructor() {
     this.audioEngine = AudioEngine.getInstance();
@@ -23,15 +24,46 @@ export class Scheduler {
   }
 
   private setupTransportLoop(): void {
-    // Schedule events for each loop iteration
-    Tone.Transport.scheduleRepeat((time) => {
+    // Schedule initial loops immediately when transport starts
+    Tone.Transport.schedule((time) => {
       if (!this.currentProject) return;
-      this.scheduleLoop(time);
-    }, `${this.getLoopDuration()}m`);
-  }
-
-  private getLoopDuration(): number {
-    return this.currentProject?.loopLengthBars || 4;
+      
+      const bpmValue = Tone.Transport.bpm.value;
+      const loopDuration = this.getLoopDuration();
+      const loopDurationSeconds = (loopDuration * 60) / bpmValue;
+      
+      // Schedule first 3 loops immediately
+      for (let i = 0; i < 3; i++) {
+        const loopStartTime = i * loopDurationSeconds;
+        if (!this.scheduledLoops.has(i)) {
+          this.scheduleLoop(loopStartTime);
+          this.scheduledLoops.add(i);
+        }
+      }
+    }, 0);
+    
+    // Use a fast scheduling callback that checks which loop we're in
+    // and schedules upcoming loops with a small buffer
+    Tone.Transport.scheduleRepeat((time) => {
+      if (!this.currentProject || !this.isPlaying) return;
+      
+      // Get the current loop number
+      const bpmValue = Tone.Transport.bpm.value;
+      const loopDuration = this.getLoopDuration();
+      const loopDurationSeconds = (loopDuration * 60) / bpmValue;
+      
+      const loopNumber = Math.floor(Tone.now() / loopDurationSeconds);
+      
+      // Schedule the next 3 loops ahead to ensure continuous playback
+      for (let i = 0; i < 3; i++) {
+        const nextLoopNum = loopNumber + i;
+        if (!this.scheduledLoops.has(nextLoopNum)) {
+          const loopStartTime = nextLoopNum * loopDurationSeconds;
+          this.scheduleLoop(loopStartTime);
+          this.scheduledLoops.add(nextLoopNum);
+        }
+      }
+    }, `${this.getLoopDuration()}m`); // Check every loop duration
   }
 
   private scheduleLoop(startTime: number): void {
@@ -39,11 +71,12 @@ export class Scheduler {
 
     const { tracks, metronomeEnabled } = this.currentProject;
     const loopDuration = this.getLoopDuration();
+    const bpmValue = Tone.Transport.bpm.value;
 
     // Schedule metronome
     if (metronomeEnabled) {
       for (let beat = 0; beat < loopDuration * 4; beat++) {
-        const beatTime = startTime + beat * (60 / Tone.Transport.bpm.value);
+        const beatTime = startTime + beat * (60 / bpmValue);
         const isDownbeat = beat % 4 === 0;
         Tone.Transport.schedule(() => {
           this.audioEngine.playMetronomeClick(Tone.now(), isDownbeat);
@@ -52,23 +85,44 @@ export class Scheduler {
     }
 
     // Check for solo tracks
-    const hasSolo = tracks.some(t => t.solo);
+    const hasSolo = tracks.some((t) => t.solo);
 
     // Schedule all tracks
     tracks.forEach((track) => {
       const shouldPlay = hasSolo ? track.solo : !track.muted;
-      
+
       track.clips.forEach((clip) => {
-        // Only schedule clips that fall within the loop
+        // Only schedule clips that fall within this loop
         if (clip.start < loopDuration * 4) {
-          if (clip.type === 'notes') {
-            this.audioEngine.scheduleNotes(track, clip, startTime, track.volume, !shouldPlay);
-          } else if (clip.type === 'drums') {
-            this.audioEngine.scheduleDrums(track, clip, startTime, track.volume, !shouldPlay);
+          if (clip.type === "notes") {
+            this.audioEngine.scheduleNotes(
+              track,
+              clip,
+              startTime,
+              track.volume,
+              !shouldPlay
+            );
+          } else if (clip.type === "drums") {
+            this.audioEngine.scheduleDrums(
+              track,
+              clip,
+              startTime,
+              track.volume,
+              !shouldPlay
+            );
+          }
+
+          // Schedule chords if present
+          if (clip.chords && clip.chords.length > 0) {
+            this.audioEngine.scheduleChords(track, clip, startTime, !shouldPlay);
           }
         }
       });
     });
+  }
+
+  private getLoopDuration(): number {
+    return this.currentProject?.loopLengthBars || 4;
   }
 
   updateProject(project: Project): void {
@@ -80,7 +134,7 @@ export class Scheduler {
 
   async start(): Promise<void> {
     if (this.isPlaying) return;
-    
+
     await this.audioEngine.initialize();
     Tone.Transport.start();
     this.isPlaying = true;
@@ -89,12 +143,12 @@ export class Scheduler {
 
   stop(): void {
     if (!this.isPlaying) return;
-    
+
     Tone.Transport.stop();
     Tone.Transport.position = 0;
     this.isPlaying = false;
+    this.scheduledLoops.clear();
     this.stopPlayheadUpdates();
-    this.audioEngine.cleanup();
   }
 
   toggle(): void {
@@ -111,7 +165,7 @@ export class Scheduler {
 
   getCurrentBeat(): number {
     const position = Tone.Transport.position as string;
-    const [bars, beats, sixteenths] = position.split(':').map(Number);
+    const [bars, beats, sixteenths] = position.split(":").map(Number);
     return bars * 4 + beats + sixteenths / 4;
   }
 

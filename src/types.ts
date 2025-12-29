@@ -13,19 +13,26 @@ export interface DrumHit {
   time: number; // In beats
 }
 
+export interface Chord {
+  id: string;
+  name: string; // 'C', 'Dm', 'Em', 'F', 'G', 'Am', etc.
+  beat: number; // Position in beats (can be fractional for half-beats)
+}
+
 export interface Clip {
   id: string;
-  type: 'notes' | 'drums';
+  type: "notes" | "drums";
   start: number; // In beats
   duration: number; // In beats
   notes?: Note[];
   drumHits?: DrumHit[];
+  chords?: Chord[];
 }
 
 export interface Track {
   id: string;
   name: string;
-  type: 'instrument' | 'drums';
+  type: "instrument" | "drums";
   clips: Clip[];
   muted: boolean;
   solo: boolean;
@@ -48,18 +55,19 @@ export interface EditPlan {
 }
 
 export type Edit =
-  | { type: 'setBPM'; bpm: number }
-  | { type: 'setLoopLength'; bars: number }
-  | { type: 'addTrack'; track: Track }
-  | { type: 'removeTrack'; trackId: string }
-  | { type: 'addClip'; trackId: string; clip: Clip }
-  | { type: 'removeClip'; trackId: string; clipId: string }
-  | { type: 'updateTrack'; trackId: string; changes: Partial<Track> }
-  | { type: 'setMetronome'; enabled: boolean };
+  | { type: "setBPM"; bpm: number }
+  | { type: "setLoopLength"; bars: number }
+  | { type: "addTrack"; track: Track; index?: number }
+  | { type: "removeTrack"; trackId: string }
+  | { type: "addClip"; trackId: string; clip: Clip }
+  | { type: "removeClip"; trackId: string; clipId: string }
+  | { type: "updateTrack"; trackId: string; changes: Partial<Track> }
+  | { type: "updateClip"; trackId: string; clipId: string; changes: Partial<Clip> }
+  | { type: "setMetronome"; enabled: boolean };
 
 export interface Message {
   id: string;
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
   timestamp: number;
   humanNotes?: string; // For assistant messages

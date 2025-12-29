@@ -1,12 +1,14 @@
-import { useProjectStore } from '../store';
-import { Scheduler } from '../scheduler';
-import { TransportBar } from './TransportBar';
-import { TrackList } from './TrackList';
+import { TransportBar } from "./TransportBar";
+import { InstrumentPalette } from "./InstrumentPalette";
+import { ChordPalette } from "./ChordPalette";
+import { TrackList } from "./TrackList";
 
 export function DawView() {
   return (
     <div className="daw-view">
       <TransportBar />
+      <InstrumentPalette />
+      <ChordPalette />
       <div className="timeline-area">
         <TrackList />
       </div>
