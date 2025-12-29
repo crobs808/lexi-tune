@@ -51,15 +51,12 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         newProject.loopLengthBars = edit.bars;
         break;
       case "addTrack":
-        if (
-          edit.track &&
-          typeof edit.track === "object"
-        ) {
+        if (edit.track && typeof edit.track === "object") {
           const newTrack = {
             ...edit.track,
             clips: edit.track.clips || [], // Ensure clips array exists
           };
-          
+
           if (
             edit.index !== undefined &&
             edit.index >= 0 &&
@@ -80,18 +77,21 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         break;
       case "addClip":
         newProject.tracks = newProject.tracks.map((t) =>
-          t.id === edit.trackId 
-            ? { 
-                ...t, 
-                clips: [...(t.clips || []), edit.clip] 
-              } 
+          t.id === edit.trackId
+            ? {
+                ...t,
+                clips: [...(t.clips || []), edit.clip],
+              }
             : t
         );
         break;
       case "removeClip":
         newProject.tracks = newProject.tracks.map((t) =>
           t.id === edit.trackId
-            ? { ...t, clips: (t.clips || []).filter((c) => c.id !== edit.clipId) }
+            ? {
+                ...t,
+                clips: (t.clips || []).filter((c) => c.id !== edit.clipId),
+              }
             : t
         );
         break;

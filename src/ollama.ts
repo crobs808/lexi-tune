@@ -257,11 +257,13 @@ export async function generateEditPlan(
 
     const data = (await response.json()) as OllamaGenerateResponse;
     onStatus?.("📝 Processing JSON...", 90);
-    
+
     if (!data.response) {
-      throw new Error("Ollama returned an invalid response (missing response field)");
+      throw new Error(
+        "Ollama returned an invalid response (missing response field)"
+      );
     }
-    
+
     console.log(
       "⏱️ FETCH COMPLETE TIME:",
       new Date().toLocaleTimeString(),
