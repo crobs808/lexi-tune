@@ -309,7 +309,11 @@ function TrackRow({ track, loopLengthBeats, playheadBeat }: TrackRowProps) {
           </button>
         </div>
       </div>
-      <div className="track-timeline" onDragOver={(e) => e.preventDefault()} onDrop={handleChordDrop}>
+      <div
+        className="track-timeline"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={handleChordDrop}
+      >
         <TimelineGrid loopLengthBeats={loopLengthBeats} />
         {track.clips.map((clip) => (
           <ClipView
@@ -391,7 +395,20 @@ function NoteDisplay({ clip, loopLengthBeats }: NoteDisplayProps) {
 
   // Convert MIDI note numbers to note names
   const midiToNoteName = (midi: number): string => {
-    const notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const notes = [
+      "C",
+      "C#",
+      "D",
+      "D#",
+      "E",
+      "F",
+      "F#",
+      "G",
+      "G#",
+      "A",
+      "A#",
+      "B",
+    ];
     const octave = Math.floor(midi / 12) - 1;
     const note = notes[midi % 12];
     return `${note}${octave}`;

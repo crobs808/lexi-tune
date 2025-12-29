@@ -28,28 +28,54 @@ export function PromptPanel() {
       timestamp: Date.now(),
     });
 
-    // Add "thinking" message
-    const thinkingId = `msg-${Date.now()}-thinking`;
+    // Add status message
+    const statusId = `msg-${Date.now()}-status`;
     useProjectStore.getState().addMessage({
-      id: thinkingId,
+      id: statusId,
       role: "assistant",
-      content: "⏳ Thinking...",
+      content: "🔄 Checking Ollama connection...",
       timestamp: Date.now(),
     });
 
+    // Helper to update status with optional progress
+    const updateStatus = (content: string, progress?: number) => {
+      let displayContent = content;
+
+      // Add progress bar if progress is provided
+      if (progress !== undefined && progress >= 0 && progress <= 100) {
+        const barLength = 25;
+        const filledLength = Math.round((barLength * progress) / 100);
+        const emptyLength = barLength - filledLength;
+        const progressBar =
+          "[" +
+          "█".repeat(filledLength) +
+          "░".repeat(emptyLength) +
+          "] " +
+          progress +
+          "%";
+        displayContent = content + "\n" + progressBar;
+      }
+
+      useProjectStore.setState((state) => ({
+        messages: state.messages.map((m) =>
+          m.id === statusId ? { ...m, content: displayContent } : m
+        ),
+      }));
+    };
+
     // Process with Ollama
     try {
-      await processPrompt(userMessage);
-      // Remove thinking message on success
+      await processPrompt(userMessage, updateStatus);
+      // Remove status message on success
       useProjectStore.setState((state) => ({
-        messages: state.messages.filter((m) => m.id !== thinkingId),
+        messages: state.messages.filter((m) => m.id !== statusId),
       }));
     } catch (error) {
       console.error("Error processing prompt:", error);
-      // Replace thinking message with error
+      // Replace status message with error
       useProjectStore.setState((state) => ({
         messages: state.messages.map((m) =>
-          m.id === thinkingId
+          m.id === statusId
             ? {
                 ...m,
                 content: `❌ Error: ${

@@ -53,7 +53,11 @@ export async function checkOllamaHealth(): Promise<{
 
       const models = data.models || [];
       const preferredModel = models.find(
-        (m: any) => m.name.includes("llama") || m.name.includes("mistral")
+        (m: any) =>
+          m.name.includes("mistral") ||
+          m.name.includes("dolphin-mixtral") ||
+          m.name.includes("dolphin") ||
+          m.name.includes("llama")
       );
 
       return {
@@ -111,18 +115,17 @@ export async function restartOllama(): Promise<{
       addConsoleMessage(
         "📍 Step 2: To start Ollama on Windows, open PowerShell and run:"
       );
-      addConsoleMessage(`powershell -ExecutionPolicy Bypass -File ./start-ollama.ps1`, "user");
       addConsoleMessage(
-        "Or download and run Ollama from: https://ollama.ai"
+        `powershell -ExecutionPolicy Bypass -File ./start-ollama.ps1`,
+        "user"
       );
+      addConsoleMessage("Or download and run Ollama from: https://ollama.ai");
     } else {
       addConsoleMessage(
         "📍 Step 2: To start Ollama, run this command in your terminal:"
       );
       addConsoleMessage(`ollama serve`, "user");
-      addConsoleMessage(
-        "Or download and run Ollama from: https://ollama.ai"
-      );
+      addConsoleMessage("Or download and run Ollama from: https://ollama.ai");
     }
 
     // Wait for the service to start
@@ -166,12 +169,15 @@ export async function restartOllama(): Promise<{
 
 export async function generateEditPlan(
   prompt: string,
-  currentProject: Project
+  currentProject: Project,
+  onStatus?: (message: string, progress?: number) => void
 ): Promise<EditPlan> {
   console.log("→ generateEditPlan() called");
+  onStatus?.("🔄 Checking Ollama connection...", 0);
 
   const status = await checkOllamaHealth();
   console.log("→ Ollama health check:", status);
+  onStatus?.("✓ Connected! Sending request to Ollama...", 10);
 
   if (!status.connected || !status.model) {
     throw new Error(
@@ -186,13 +192,27 @@ export async function generateEditPlan(
     model: status.model,
     url: OLLAMA_API_URL,
   });
+  onStatus?.("⏳ Ollama generating response...", 25);
 
   const controller = new AbortController();
-  // Use 120 second timeout - Ollama model loading + generation can take 100+ seconds
+  // Use 300 second timeout - Ollama model loading + generation can take 2-3+ minutes
   const timeout = setTimeout(() => {
     console.warn("⏱ Fetch timeout - aborting request");
     controller.abort();
-  }, 120000);
+  }, 300000);
+
+  // Track progress during generation with gradual increment
+  let currentProgress = 25;
+  const progressInterval = setInterval(() => {
+    if (currentProgress < 70) {
+      currentProgress += Math.random() * 8 + 2; // Random increment between 2-10%
+      currentProgress = Math.min(currentProgress, 70);
+      onStatus?.(
+        "⏳ Ollama generating response...",
+        Math.round(currentProgress)
+      );
+    }
+  }, 1500); // Update every 1.5 seconds
 
   try {
     console.log("→ Fetching from:", `${OLLAMA_API_URL}/api/generate`);
@@ -218,23 +238,30 @@ export async function generateEditPlan(
         } as OllamaGenerateRequest),
         signal: controller.signal,
       }).then((r) => {
+        clearInterval(progressInterval);
         console.log(
           "📬 FETCH RECEIVED RESPONSE at",
           new Date().toLocaleTimeString(),
           "Status:",
           r.status
         );
+        if (!r.ok) {
+          throw new Error(
+            `Ollama API error: ${r.status} ${r.statusText}. The model may be still loading or unavailable.`
+          );
+        }
+        onStatus?.("📝 Parsing response...", 75);
         return r;
       }),
-      new Promise<Response>((_, reject) =>
-        setTimeout(
-          () => reject(new Error("Fetch timeout after 120 seconds")),
-          120000
-        )
-      ),
     ])) as Response;
 
     const data = (await response.json()) as OllamaGenerateResponse;
+    onStatus?.("📝 Processing JSON...", 90);
+    
+    if (!data.response) {
+      throw new Error("Ollama returned an invalid response (missing response field)");
+    }
+    
     console.log(
       "⏱️ FETCH COMPLETE TIME:",
       new Date().toLocaleTimeString(),
@@ -262,8 +289,11 @@ export async function generateEditPlan(
     return editPlan;
   } catch (error) {
     clearTimeout(timeout);
+    clearInterval(progressInterval);
     if (error instanceof Error && error.name === "AbortError") {
-      throw new Error("Request to Ollama timed out after 120 seconds");
+      throw new Error(
+        "Request to Ollama timed out after 300 seconds (5 minutes). Ollama may be busy or the model is still loading."
+      );
     }
     throw error;
   }
@@ -395,7 +425,10 @@ function validateEditPlan(plan: any): plan is EditPlan {
   );
 }
 
-export async function processPrompt(prompt: string): Promise<void> {
+export async function processPrompt(
+  prompt: string,
+  onStatus?: (message: string, progress?: number) => void
+): Promise<void> {
   const currentProject = useProjectStore.getState().project;
 
   try {
@@ -403,10 +436,11 @@ export async function processPrompt(prompt: string): Promise<void> {
     console.log("Input:", prompt);
     console.log("Using API URL:", OLLAMA_API_URL);
 
-    const editPlan = await generateEditPlan(prompt, currentProject);
+    const editPlan = await generateEditPlan(prompt, currentProject, onStatus);
     console.log("✓ EditPlan received:", editPlan);
 
     // Apply edits quantized to next bar
+    onStatus?.("✓ Applying edits...", 95);
     useProjectStore.getState().applyEdits(editPlan.edits, editPlan.humanNotes);
     console.log("✓ Edits applied to store");
   } catch (error) {

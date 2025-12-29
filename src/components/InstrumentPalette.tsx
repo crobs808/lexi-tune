@@ -122,7 +122,9 @@ export function InstrumentPalette() {
 
   return (
     <div className="instrument-palette">
-      <div className="palette-label">Drag instruments to add tracks:</div>
+      <div className="palette-label">
+        Drag instruments to tracks • Drag chords to tracks:
+      </div>
       <div className="carousel-container">
         <button
           className="carousel-btn carousel-btn-left"

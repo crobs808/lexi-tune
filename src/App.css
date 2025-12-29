@@ -269,7 +269,8 @@ textarea {
 .chord-item.playing {
   background: #3d8a5a;
   border-color: #7ddb9a;
-  box-shadow: 0 0 8px rgba(125, 219, 90, 0.4), inset 0 0 4px rgba(125, 219, 90, 0.2);
+  box-shadow: 0 0 8px rgba(125, 219, 90, 0.4),
+    inset 0 0 4px rgba(125, 219, 90, 0.2);
   animation: chord-pulse 0.5s ease-out;
 }
 
@@ -633,9 +634,8 @@ textarea {
   width: 24px;
   height: 40px;
   cursor: pointer;
-  -webkit-appearance: slider-vertical;
-  appearance: slider-vertical;
-  writing-mode: bt-lr;
+  writing-mode: vertical-lr;
+  direction: rtl;
 }
 
 .volume-input::-webkit-slider-track {

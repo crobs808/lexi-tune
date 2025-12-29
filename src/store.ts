@@ -52,15 +52,25 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         break;
       case "addTrack":
         if (
-          edit.index !== undefined &&
-          edit.index >= 0 &&
-          edit.index <= newProject.tracks.length
+          edit.track &&
+          typeof edit.track === "object"
         ) {
-          const newTracks = [...newProject.tracks];
-          newTracks.splice(edit.index, 0, edit.track);
-          newProject.tracks = newTracks;
-        } else {
-          newProject.tracks = [...newProject.tracks, edit.track];
+          const newTrack = {
+            ...edit.track,
+            clips: edit.track.clips || [], // Ensure clips array exists
+          };
+          
+          if (
+            edit.index !== undefined &&
+            edit.index >= 0 &&
+            edit.index <= newProject.tracks.length
+          ) {
+            const newTracks = [...newProject.tracks];
+            newTracks.splice(edit.index, 0, newTrack);
+            newProject.tracks = newTracks;
+          } else {
+            newProject.tracks = [...newProject.tracks, newTrack];
+          }
         }
         break;
       case "removeTrack":
@@ -70,13 +80,18 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         break;
       case "addClip":
         newProject.tracks = newProject.tracks.map((t) =>
-          t.id === edit.trackId ? { ...t, clips: [...t.clips, edit.clip] } : t
+          t.id === edit.trackId 
+            ? { 
+                ...t, 
+                clips: [...(t.clips || []), edit.clip] 
+              } 
+            : t
         );
         break;
       case "removeClip":
         newProject.tracks = newProject.tracks.map((t) =>
           t.id === edit.trackId
-            ? { ...t, clips: t.clips.filter((c) => c.id !== edit.clipId) }
+            ? { ...t, clips: (t.clips || []).filter((c) => c.id !== edit.clipId) }
             : t
         );
         break;
@@ -97,7 +112,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
           t.id === edit.trackId
             ? {
                 ...t,
-                clips: t.clips.map((c) =>
+                clips: (t.clips || []).map((c) =>
                   c.id === edit.clipId ? { ...c, ...edit.changes } : c
                 ),
               }

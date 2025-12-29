@@ -25,13 +25,13 @@ export class Scheduler {
 
   private setupTransportLoop(): void {
     // Schedule initial loops immediately when transport starts
-    Tone.Transport.schedule((time) => {
+    Tone.Transport.schedule((_time) => {
       if (!this.currentProject) return;
-      
+
       const bpmValue = Tone.Transport.bpm.value;
       const loopDuration = this.getLoopDuration();
       const loopDurationSeconds = (loopDuration * 60) / bpmValue;
-      
+
       // Schedule first 3 loops immediately
       for (let i = 0; i < 3; i++) {
         const loopStartTime = i * loopDurationSeconds;
@@ -41,19 +41,19 @@ export class Scheduler {
         }
       }
     }, 0);
-    
+
     // Use a fast scheduling callback that checks which loop we're in
     // and schedules upcoming loops with a small buffer
-    Tone.Transport.scheduleRepeat((time) => {
+    Tone.Transport.scheduleRepeat((_time) => {
       if (!this.currentProject || !this.isPlaying) return;
-      
+
       // Get the current loop number
       const bpmValue = Tone.Transport.bpm.value;
       const loopDuration = this.getLoopDuration();
       const loopDurationSeconds = (loopDuration * 60) / bpmValue;
-      
+
       const loopNumber = Math.floor(Tone.now() / loopDurationSeconds);
-      
+
       // Schedule the next 3 loops ahead to ensure continuous playback
       for (let i = 0; i < 3; i++) {
         const nextLoopNum = loopNumber + i;
@@ -114,7 +114,12 @@ export class Scheduler {
 
           // Schedule chords if present
           if (clip.chords && clip.chords.length > 0) {
-            this.audioEngine.scheduleChords(track, clip, startTime, !shouldPlay);
+            this.audioEngine.scheduleChords(
+              track,
+              clip,
+              startTime,
+              !shouldPlay
+            );
           }
         }
       });

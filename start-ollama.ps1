@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Start Ollama server and pull llama2 model
+# Start Ollama server and pull mistral model
 
 Write-Host "Starting Ollama..." -ForegroundColor Green
 
@@ -9,12 +9,12 @@ if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-# Pull llama2 model if not already present
-Write-Host "Checking for llama2 model..." -ForegroundColor Yellow
-ollama list | Select-String "llama2" > $null
+# Pull mistral model if not already present
+Write-Host "Checking for mistral model..." -ForegroundColor Yellow
+ollama list | Select-String "mistral" > $null
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "Pulling llama2 model (this may take a few minutes)..." -ForegroundColor Yellow
-    ollama pull llama2
+    Write-Host "Pulling mistral model (this may take a few minutes)..." -ForegroundColor Yellow
+    ollama pull mistral
 }
 
 # Start the Ollama server

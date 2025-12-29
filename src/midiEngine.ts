@@ -79,61 +79,14 @@ export class MIDIEngine {
   async initialize(): Promise<void> {
     if (this.initialized) return;
 
-    // Check if MIDI.js is already loaded
-    if (!window.MIDI) {
-      console.warn("MIDI.js not loaded. Attempting to load from CDN...");
-      try {
-        await this.loadMIDIJS();
-      } catch (error) {
-        console.warn("⚠ MIDI.js failed to load from CDN:", error);
-        console.log("→ Will use Tone.js synths instead");
-        return;
-      }
-    }
-
-    if (window.MIDI?.isLoaded?.()) {
-      this.initialized = true;
-      console.log("✓ MIDI.js initialized");
-    } else {
-      console.warn("⚠ MIDI.js not properly loaded, will use Tone.js synths");
-    }
-  }
-
-  private async loadMIDIJS(): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      // Try multiple CDN sources for MIDI.js
-      const sources = [
-        "https://cdn.jsdelivr.net/npm/midi.js@2.0.27/build/midi.js",
-        "https://cdnjs.cloudflare.com/ajax/libs/midi.js/0.2.1/midi.min.js",
-      ];
-
-      const tryNextSource = (index: number) => {
-        if (index >= sources.length) {
-          reject(new Error("Failed to load MIDI.js from any source"));
-          return;
-        }
-
-        const script1 = document.createElement("script");
-        script1.src = sources[index];
-        script1.onload = () => {
-          // MIDI.js is loaded, just resolve
-          resolve();
-        };
-        script1.onerror = () => {
-          console.warn(
-            `Failed to load from ${sources[index]}, trying next source...`
-          );
-          tryNextSource(index + 1);
-        };
-        document.head.appendChild(script1);
-      };
-
-      tryNextSource(0);
-    });
+    // We use Tone.js synths instead of MIDI.js
+    // This avoids external CDN dependencies and provides reliable audio synthesis
+    console.log("→ Using Tone.js synths for audio synthesis");
+    this.initialized = true;
   }
 
   isInitialized(): boolean {
-    return this.initialized && window.MIDI?.isLoaded?.() === true;
+    return this.initialized;
   }
 
   /**

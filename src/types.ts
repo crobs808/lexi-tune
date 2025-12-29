@@ -62,7 +62,12 @@ export type Edit =
   | { type: "addClip"; trackId: string; clip: Clip }
   | { type: "removeClip"; trackId: string; clipId: string }
   | { type: "updateTrack"; trackId: string; changes: Partial<Track> }
-  | { type: "updateClip"; trackId: string; clipId: string; changes: Partial<Clip> }
+  | {
+      type: "updateClip";
+      trackId: string;
+      clipId: string;
+      changes: Partial<Clip>;
+    }
   | { type: "setMetronome"; enabled: boolean };
 
 export interface Message {

@@ -1,36 +1,36 @@
 import { useState, useRef } from "react";
 import * as Tone from "tone";
 
-// Most common chords in traditional pop/rock music
+// Chords in alphabetical order
 const COMMON_CHORDS = [
-  "G",
-  "D",
-  "Em",
-  "C",
-  "Am",
-  "E",
   "A",
+  "Am",
   "B",
   "Bm",
+  "C",
+  "D",
+  "D#m",
+  "E",
+  "Em",
   "F",
   "F#m",
-  "D#m",
+  "G",
 ];
 
 // Chord definitions: array of MIDI note numbers for each chord
 const CHORD_NOTES: Record<string, number[]> = {
-  G: [43, 47, 50],      // G3, B3, D4
-  D: [50, 54, 57],      // D4, F#4, A4
-  Em: [52, 55, 59],     // E4, G4, B4
-  C: [60, 64, 67],      // C4, E4, G4
-  Am: [57, 60, 64],     // A3, C4, E4
-  E: [52, 56, 59],      // E4, G#4, B4
-  A: [57, 61, 64],      // A3, C#4, E4
-  B: [59, 63, 66],      // B3, D#4, F#4
-  Bm: [59, 62, 66],     // B3, D4, F#4
-  F: [65, 69, 72],      // F4, A4, C5
-  "F#m": [66, 69, 73],  // F#4, A4, C#5
-  "D#m": [63, 66, 70],  // D#4, F#4, A#4
+  G: [43, 47, 50], // G3, B3, D4
+  D: [50, 54, 57], // D4, F#4, A4
+  Em: [52, 55, 59], // E4, G4, B4
+  C: [60, 64, 67], // C4, E4, G4
+  Am: [57, 60, 64], // A3, C4, E4
+  E: [52, 56, 59], // E4, G#4, B4
+  A: [57, 61, 64], // A3, C#4, E4
+  B: [59, 63, 66], // B3, D#4, F#4
+  Bm: [59, 62, 66], // B3, D4, F#4
+  F: [65, 69, 72], // F4, A4, C5
+  "F#m": [66, 69, 73], // F#4, A4, C#5
+  "D#m": [63, 66, 70], // D#4, F#4, A#4
 };
 
 // Initialize Tone.js synth for chord preview
@@ -145,7 +145,9 @@ export function ChordPalette() {
             {COMMON_CHORDS.map((chord) => (
               <div
                 key={chord}
-                className={`chord-item ${playingChord === chord ? "playing" : ""}`}
+                className={`chord-item ${
+                  playingChord === chord ? "playing" : ""
+                }`}
                 draggable
                 onDragStart={(e) => handleDragStart(e, chord)}
                 onClick={() => handleChordClick(chord)}
