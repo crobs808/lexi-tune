@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import type { Track, Clip, DrumHit, Note } from './types';
+import type { Track, Clip } from './types';
 import { MIDIEngine } from './midiEngine';
 
 export class AudioEngine {
@@ -113,8 +113,9 @@ export class AudioEngine {
           }, noteTime + noteDuration);
         } else {
           // Fallback to Tone.js synth
+          const freq = Tone.Frequency(note.pitch, 'midi').toFrequency();
           synth.triggerAttackRelease(
-            Tone.Frequency(note.pitch, 'midi'),
+            freq,
             noteDuration,
             undefined,
             velocity

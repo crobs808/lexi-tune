@@ -1,4 +1,4 @@
-import type { Project, Track, Clip } from './types';
+import type { Project, Track } from './types';
 
 /**
  * Demo project loader for testing without Ollama

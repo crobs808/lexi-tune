@@ -89,7 +89,7 @@ export class MIDIEngine {
   }
 
   private async loadMIDIJS(): Promise<void> {
-    return new Promise((resolve, reject) => {
+    return new Promise<void>((resolve, reject) => {
       // Load MIDI.js from CDN
       const script1 = document.createElement('script');
       script1.src = 'https://cdn.jsdelivr.net/npm/midi.js@2.0.27/build/midi.js';
@@ -97,11 +97,11 @@ export class MIDIEngine {
         // Load soundfont
         const script2 = document.createElement('script');
         script2.src = 'https://cdn.jsdelivr.net/npm/midi.js@2.0.27/build/midi/synth-piano.js';
-        script2.onload = resolve;
-        script2.onerror = reject;
+        script2.onload = () => resolve();
+        script2.onerror = () => reject(new Error('Failed to load MIDI soundfont'));
         document.head.appendChild(script2);
       };
-      script1.onerror = reject;
+      script1.onerror = () => reject(new Error('Failed to load MIDI.js'));
       document.head.appendChild(script1);
     });
   }

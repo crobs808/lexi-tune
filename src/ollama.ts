@@ -1,4 +1,4 @@
-import type { EditPlan, Edit, Project } from './types';
+import type { EditPlan, Project } from './types';
 import { useProjectStore } from './store';
 
 // Direct connection to Ollama
@@ -20,21 +20,7 @@ interface OllamaGenerateResponse {
   done: boolean;
 }
 
-// JSON Schema for EditPlan validation
-const EDIT_PLAN_SCHEMA = {
-  type: 'object',
-  required: ['humanNotes', 'edits'],
-  properties: {
-    humanNotes: { type: 'string' },
-    edits: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['type'],
-      }
-    }
-  }
-};
+// Note: EditPlan validation is done via TypeScript types and parsing logic
 
 export async function checkOllamaHealth(): Promise<{ connected: boolean; model?: string }> {
   try {
@@ -128,29 +114,29 @@ export async function generateEditPlan(
             temperature: 0.7,
           }
         } as OllamaGenerateRequest),
+        signal: contr(await Promise.race([
+      fetch(`${OLLAMA_API_URL}/api/generate`, {
+        method: 'POST',
+        mode: 'cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: status.model,
+          prompt: fullPrompt,
+          stream: false,
+          format: 'json',
+          options: {
+            temperature: 0.7,
+          }
+        } as OllamaGenerateRequest),
         signal: controller.signal,
       }).then(r => {
         console.log('📬 FETCH RECEIVED RESPONSE at', new Date().toLocaleTimeString(), 'Status:', r.status);
         return r;
       }),
-      new Promise((_, reject) => 
+      new Promise<Response>((_, reject) => 
         setTimeout(() => reject(new Error('Fetch timeout after 120 seconds')), 120000)
       )
-    ]);
-
-    clearTimeout(timeout);
-    console.log('→ Response received, status:', response.status);
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('✗ Ollama API error:', response.status, errorText);
-      throw new Error(`Ollama API error: ${response.statusText}`);
-    }
-
-    const data: OllamaGenerateResponse = await response.json();
-    console.log('→ Response JSON parsed');
-    console.log('→ Response preview:', data.response.substring(0, 100));
-    
+    ])) as Response
     let editPlan: EditPlan;
 
     try {

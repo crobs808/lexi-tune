@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Project, Track, Edit, Message, OllamaStatus } from './types';
+import type { Project, Edit, Message, OllamaStatus } from './types';
 import { Scheduler } from './scheduler';
 
 interface ProjectState {
